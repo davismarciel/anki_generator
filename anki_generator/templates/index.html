@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Anki Generator — crie decks com segurança</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Pular para o conteúdo</a>
+
+  <header class="site-header">
+    <div class="page-width header-inner">
+      <a class="brand" href="{{ url_for('web.index') }}" aria-label="Anki Generator — início">
+        <span class="brand-mark" aria-hidden="true">A</span>
+        <span>Anki Generator</span>
+      </a>
+      <span class="local-badge">Geração local</span>
+    </div>
+  </header>
+
+  <main class="page-width" id="main-content">
+    <section class="hero" aria-labelledby="page-title">
+      <p class="eyebrow">Criador de decks</p>
+      <h1 id="page-title">Da lista ao Anki, sem perder nenhum card.</h1>
+      <p>Importe, confira linha por linha e baixe um deck pronto para estudar.</p>
+    </section>
+
+    <div class="notice notice-error{% if not error %} is-hidden{% endif %}" id="error-notice" role="alert" tabindex="-1">
+      <strong>Revise os dados</strong>
+      <span id="error-message">{{ error or '' }}</span>
+    </div>
+
+    <div class="notice notice-success is-hidden" id="success-notice" role="status" tabindex="-1">
+      <div>
+        <strong>Deck gerado com sucesso</strong>
+        <span id="success-message"></span>
+      </div>
+      <button class="button button-secondary button-small" id="download-again" type="button">Baixar novamente</button>
+    </div>
+
+    <form
+      id="deck-form"
+      action="{{ url_for('web.generate') }}"
+      method="post"
+      data-preview-url="{{ url_for('web.preview') }}"
+      data-has-server-data="{{ 'true' if form.cards else 'false' }}"
+      novalidate
+    >
+      <section class="panel deck-settings" aria-labelledby="deck-settings-title">
+        <div class="section-heading">
+          <div>
+            <p class="section-kicker">1. Configure</p>
+            <h2 id="deck-settings-title">Seu deck</h2>
+          </div>
+          <p>Defina a identidade e o sentido dos cards.</p>
+        </div>
+
+        <div class="settings-grid">
+          <div class="field field-wide">
+            <label for="deck_name">Nome do deck</label>
+            <input
+              id="deck_name"
+              name="deck_name"
+              type="text"
+              maxlength="120"
+              value="{{ form.deck_name }}"
+              autocomplete="off"
+              required
+            >
+          </div>
+
+          <div class="field">
+            <label for="note_type">Tipo de card</label>
+            <select id="note_type" name="note_type">
+              <option value="basic"{% if form.note_type == 'basic' %} selected{% endif %}>Frente → verso</option>
+              <option value="bidirectional"{% if form.note_type == 'bidirectional' %} selected{% endif %}>Nos dois sentidos</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="tags">Tags <span class="optional">opcional</span></label>
+            <input id="tags" name="tags" type="text" maxlength="500" value="{{ form.tags }}" placeholder="idiomas, coreano, iniciante">
+          </div>
+        </div>
+      </section>
+
+      <div class="workspace">
+        <section class="panel editor-panel" aria-labelledby="cards-title">
+          <div class="section-heading compact">
+            <div>
+              <p class="section-kicker">2. Adicione</p>
+              <h2 id="cards-title">Cards</h2>
+            </div>
+            <div class="source-actions">
+              <button class="button button-ghost button-small" id="use-example" type="button">Usar exemplo</button>
+              <label class="button button-secondary button-small" for="file-input">Enviar CSV/TSV</label>
+              <input class="visually-hidden" id="file-input" type="file" accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values,text/plain">
+            </div>
+          </div>
+
+          <label class="visually-hidden" for="cards">Lista de cards</label>
+          <textarea
+            id="cards"
+            name="cards"
+            rows="14"
+            placeholder="frente,verso&#10;안녕하세요,olá&#10;감사합니다,obrigado"
+            aria-describedby="cards-help validation-summary"
+            required
+          >{{ form.cards }}</textarea>
+          <p class="help-text" id="cards-help">Um card por linha. Textos com o separador devem ficar entre aspas.</p>
+
+          <div class="parser-options">
+            <div class="field field-compact">
+              <label for="delimiter">Separador</label>
+              <select id="delimiter" name="delimiter">
+                <option value="auto"{% if form.delimiter == 'auto' %} selected{% endif %}>Detectar automaticamente</option>
+                <option value="comma"{% if form.delimiter == 'comma' %} selected{% endif %}>Vírgula</option>
+                <option value="semicolon"{% if form.delimiter == 'semicolon' %} selected{% endif %}>Ponto e vírgula</option>
+                <option value="tab"{% if form.delimiter == 'tab' %} selected{% endif %}>Tabulação</option>
+              </select>
+            </div>
+
+            <div class="field field-compact">
+              <label for="duplicate_policy">Duplicatas</label>
+              <select id="duplicate_policy" name="duplicate_policy">
+                <option value="skip"{% if form.duplicate_policy == 'skip' %} selected{% endif %}>Ignorar e avisar</option>
+                <option value="keep"{% if form.duplicate_policy == 'keep' %} selected{% endif %}>Manter</option>
+              </select>
+            </div>
+
+            <label class="check-field">
+              <input id="has_header" name="has_header" type="checkbox" value="true"{% if form.has_header %} checked{% endif %}>
+              <span>Primeira linha é cabeçalho</span>
+            </label>
+          </div>
+        </section>
+
+        <aside class="panel review-panel" aria-labelledby="review-title">
+          <div class="section-heading compact">
+            <div>
+              <p class="section-kicker">3. Confira</p>
+              <h2 id="review-title">Resumo</h2>
+            </div>
+            <span class="detected-separator" id="detected-separator">Aguardando dados</span>
+          </div>
+
+          <div class="stats-grid" id="validation-summary" aria-live="polite" aria-atomic="true">
+            <div class="stat stat-valid"><strong id="valid-count">{{ preview.valid_count if preview else 0 }}</strong><span>prontos</span></div>
+            <div class="stat stat-error"><strong id="invalid-count">{{ preview.invalid_count if preview else 0 }}</strong><span>com erro</span></div>
+            <div class="stat stat-duplicate"><strong id="duplicate-count">{{ preview.duplicate_count if preview else 0 }}</strong><span>duplicados</span></div>
+          </div>
+
+          <div class="card-preview-wrap">
+            <div class="preview-toolbar">
+              <span>Prévia do card</span>
+              <label class="visually-hidden" for="theme">Tema do card</label>
+              <select id="theme" name="theme">
+                <option value="automatic"{% if form.theme == 'automatic' %} selected{% endif %}>Automático</option>
+                <option value="light"{% if form.theme == 'light' %} selected{% endif %}>Claro</option>
+                <option value="dark"{% if form.theme == 'dark' %} selected{% endif %}>Escuro</option>
+              </select>
+            </div>
+            <div class="card-preview" id="card-preview" data-theme="{{ form.theme }}">
+              <div class="preview-face">
+                <span>Frente</span>
+                <strong id="preview-front">Seu primeiro card aparecerá aqui</strong>
+              </div>
+              <div class="preview-divider"></div>
+              <div class="preview-face preview-back">
+                <span>Verso</span>
+                <strong id="preview-back">Depois da validação</strong>
+              </div>
+            </div>
+          </div>
+
+          <details class="advanced-options">
+            <summary>Mais opções</summary>
+            <div class="advanced-grid">
+              <div class="field">
+                <label for="subdeck">Subdeck</label>
+                <input id="subdeck" name="subdeck" type="text" maxlength="120" value="{{ form.subdeck }}" placeholder="Unidade 01">
+              </div>
+              <div class="field">
+                <label for="font_size">Fonte do card</label>
+                <div class="input-suffix">
+                  <input id="font_size" name="font_size" type="number" min="18" max="64" value="{{ form.font_size }}">
+                  <span>px</span>
+                </div>
+              </div>
+            </div>
+          </details>
+        </aside>
+
+      </div>
+
+      <div class="form-actions">
+        <div>
+          <button class="button button-ghost" id="clear-form" type="button">Limpar</button>
+          <span class="draft-status" id="draft-status">Rascunho salvo neste navegador</span>
+        </div>
+        <button class="button button-primary" id="generate-button" type="submit">
+          <span class="button-label">Validar e baixar deck</span>
+          <span class="button-loader" aria-hidden="true"></span>
+        </button>
+      </div>
+    </form>
+  </main>
+
+</body>
+</html>

@@ -1,84 +1,102 @@
 # Anki Generator
 
-Aplicação simples para gerar decks do Anki no formato .apkg a partir de pares termo,tradução.
+Aplicação local para validar listas de termos e gerar decks `.apkg` prontos para importar no Anki.
 
-## O que este projeto faz
+## Recursos
 
-- Gera decks .apkg para importar direto no Anki.
-- Possui interface web com Flask para criar cards rapidamente.
-- Inclui script Python para gerar deck a partir de CSV.
+- Prévia e validação de cada linha antes da exportação.
+- Colagem de texto ou upload de CSV, TSV e TXT.
+- Detecção automática de vírgula, ponto e vírgula ou tabulação.
+- Suporte a CSV com aspas e separadores dentro do conteúdo.
+- Política explícita para cards duplicados.
+- Cards básicos ou nos dois sentidos.
+- Tags, subdecks, tema e tamanho da fonte.
+- IDs determinísticos para reimportações previsíveis.
+- Rascunho salvo no navegador e confirmação após o download.
+- Interface responsiva e acessível por teclado.
+- CLI e interface web usando o mesmo parser e gerador.
 
 ## Requisitos
 
 - Python 3.14+
-- Dependências do projeto instaladas
+- [uv](https://docs.astral.sh/uv/) ou um ambiente Python com Flask e genanki
 
-## Como inicializar
-
-### Opção recomendada (uv)
-
-1. Instale dependências:
+## Executar a interface web
 
 ```bash
 uv sync
-```
-
-2. Rode a aplicação web:
-
-```bash
 uv run app.py
 ```
 
-3. Acesse no navegador:
+A aplicação fica disponível em `http://127.0.0.1:5000`.
 
-http://127.0.0.1:5000
-
-### Opção alternativa (venv + pip)
-
-1. Crie e ative um ambiente virtual:
+O modo de depuração não é ativado por padrão. Para desenvolvimento:
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
+ANKI_GENERATOR_DEBUG=1 uv run app.py
 ```
 
-2. Instale as dependências:
+## Formato dos dados
+
+Cada registro deve ter exatamente duas colunas: frente e verso.
+
+```csv
+frente,verso
+안녕하세요,olá
+"hello, world","olá, mundo"
+```
+
+Na interface, marque “Primeira linha é cabeçalho” quando necessário. Linhas inválidas bloqueiam o download e aparecem com o motivo exato; duplicatas podem ser ignoradas ou mantidas.
+
+## Gerar pela CLI
+
+O comportamento anterior continua disponível:
 
 ```bash
-pip install flask genanki
+uv run generator.py
 ```
 
-3. Rode a aplicação:
+Por padrão, o comando lê `cards.csv`, considera a primeira linha como cabeçalho e grava `deck.apkg`.
+
+Exemplo completo:
 
 ```bash
-python app.py
+uv run generator.py vocabulario.tsv \
+  --output coreano.apkg \
+  --deck-name "Coreano" \
+  --subdeck "Unidade 01" \
+  --delimiter tab \
+  --note-type bidirectional \
+  --tags "idiomas coreano"
 ```
 
-## Como usar
+Use `uv run generator.py --help` para ver todas as opções.
 
-1. Defina o nome do deck.
-2. Adicione os cards, um por linha, no formato:
-
-```text
-termo,tradução
-segunda-feira,monday
-```
-
-3. Clique em Gerar Deck .apkg.
-4. Importe o arquivo no Anki.
-
-## Geração via CSV (script)
-
-O script generator.py lê um arquivo cards.csv com cabeçalhos termo e traducao e gera deck.apkg.
-
-Exemplo de execução:
+## Testes
 
 ```bash
-python generator.py
+uv run python -m unittest discover -v
 ```
+
+Os testes cobrem parsing, CSV com aspas, separadores, duplicatas, IDs, conteúdo do pacote, cards bidirecionais e endpoints HTTP.
 
 ## Estrutura
 
-- app.py: interface web e geração do arquivo .apkg
-- generator.py: geração de deck via CSV
-- pyproject.toml: metadados e dependências do projeto
+```text
+anki_generator/
+  domain/cards.py       # parsing e validação por linha
+  services/anki.py      # modelos, IDs e geração do .apkg
+  web/routes.py         # endpoints web e API de prévia
+  templates/index.html
+  static/css/app.css
+  static/js/app.js
+tests/
+app.py                  # entrada da interface web
+generator.py            # entrada compatível da CLI
+```
+
+## Limites
+
+- O upload é limitado a 5 MB.
+- A aplicação não envia dados a serviços externos.
+- Áudio/TTS e mídia incorporada ainda não fazem parte desta versão.
